@@ -1,0 +1,24 @@
+name: Build Flutter Windows EXE
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+      - run: flutter config --enable-windows-desktop
+      - run: flutter create --platforms=windows . --org com.bumdes.pundungwangi --project-name dashboard_bumdes_pundungwangi
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - name: Upload Windows EXE Release
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-bumdes-windows-exe
+          path: build/windows/x64/runner/Release/

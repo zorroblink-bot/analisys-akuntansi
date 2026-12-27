@@ -5,6 +5,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
 void main() {
   runApp(const BumdesDashboardApp());
@@ -551,6 +554,111 @@ class _DashboardHomePageState extends State<DashboardHomePage> with SingleTicker
     );
   }
 
+  Future<void> _printPdfReport() async {
+    final s = _summary;
+    if (s == null) return;
+
+    final doc = pw.Document();
+    final tglCetak = DateFormat('dd MMMM yyyy', 'id_ID').format(DateTime.now());
+    final unitLabel = _selectedUnit == 'ALL' ? 'Semua Unit (Konsolidasi)' : _selectedUnit;
+    final periodeLabel = _selectedMonth == 'ALL' ? 'Semua Bulan' : _selectedMonth;
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(28),
+        build: (context) => [
+          pw.Container(
+            padding: const pw.EdgeInsets.only(bottom: 10),
+            decoration: const pw.BoxDecoration(
+              border: pw.Border(bottom: pw.BorderSide(color: PdfColors.teal900, width: 2)),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text('LAPORAN ANALISIS KEUANGAN BUMDes PUNDUNG WANGI',
+                    style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold, color: PdfColors.teal900)),
+                pw.SizedBox(height: 3),
+                pw.Text('Desa Kepundungan, Kecamatan Srono, Kabupaten Banyuwangi',
+                    style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
+                pw.SizedBox(height: 4),
+                pw.Text('Unit: $unitLabel   |   Periode: $periodeLabel   |   Dicetak: $tglCetak',
+                    style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey800)),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 14),
+          pw.Text('1. RINGKASAN KINERJA & INDIKATOR KONDISI KEUANGAN',
+              style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: PdfColors.teal900)),
+          pw.SizedBox(height: 6),
+          pw.Table.fromTextArray(
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9, color: PdfColors.white),
+            headerDecoration: const pw.BoxDecoration(color: PdfColors.teal900),
+            cellStyle: const pw.TextStyle(fontSize: 9),
+            cellAlignment: pw.Alignment.centerLeft,
+            headers: ['Indikator / Pos Keuangan', 'Nilai / Status', 'Keterangan'],
+            data: [
+              ['Total Pendapatan', fmtRp(s.totalPendapatan), 'Seluruh akun pendapatan'],
+              ['Total Beban Operasional', fmtRp(s.totalBeban), 'Seluruh akun beban'],
+              ['Sisa Hasil Usaha (SHU)', fmtRp(s.shu), 'Margin: ${fmtPct(s.margin)}'],
+              ['Saldo Kas & Bank', fmtRp(s.totalKas), 'Likuiditas aktif'],
+              ['Total Aset', fmtRp(s.totalAset), 'Aktiva'],
+              ['Total Kewajiban', fmtRp(s.totalKewajiban), s.totalKewajiban > 0 ? 'Perlu perhatian' : 'Nihil / Lunas'],
+              ['Neraca', s.neracaBalanced ? 'Seimbang' : 'Selisih', s.neracaBalanced ? 'Aktiva = Pasiva' : 'Selisih: ${fmtRp(s.neracaSelisih)}'],
+              ['Pemeriksaan Piutang', s.totalPiutang != 0 ? 'Perlu verifikasi' : 'Nihil', fmtRp(s.totalPiutang)],
+              ['Kelengkapan Periode', s.periodeLabel, s.months.isNotEmpty ? '${s.months.first} s.d. ${s.months.last}' : 'Kosong'],
+            ],
+          ),
+          pw.SizedBox(height: 16),
+          pw.Text('2. LAPORAN LABA RUGI (BERBASIS COA)',
+              style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: PdfColors.teal900)),
+          pw.SizedBox(height: 6),
+          pw.Table.fromTextArray(
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9, color: PdfColors.white),
+            headerDecoration: const pw.BoxDecoration(color: PdfColors.teal800),
+            cellStyle: const pw.TextStyle(fontSize: 9),
+            headers: ['Kode', 'Nama Akun', 'Kategori', 'Jumlah (Rp)'],
+            data: [
+              ...s.listPendapatan.map((a) => [a.account.kode, a.account.nama, 'Pendapatan', fmtRp(a.saldo)]),
+              ['-', 'TOTAL PENDAPATAN', '', fmtRp(s.totalPendapatan)],
+              ...s.listBeban.map((a) => [a.account.kode, a.account.nama, 'Beban', fmtRp(a.saldo)]),
+              ['-', 'TOTAL BEBAN', '', fmtRp(s.totalBeban)],
+              ['-', 'SISA HASIL USAHA (SHU)', '', fmtRp(s.shu)],
+            ],
+          ),
+          pw.SizedBox(height: 16),
+          pw.Text('3. NERACA RINGKAS (POSISI KEUANGAN)',
+              style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: PdfColors.teal900)),
+          pw.SizedBox(height: 6),
+          pw.Table.fromTextArray(
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9, color: PdfColors.white),
+            headerDecoration: const pw.BoxDecoration(color: PdfColors.teal800),
+            cellStyle: const pw.TextStyle(fontSize: 9),
+            headers: ['Kode', 'Nama Akun', 'Kelompok', 'Saldo (Rp)'],
+            data: [
+              ...s.listAset.map((a) => [a.account.kode, a.account.nama, 'Aset', fmtRp(a.saldo)]),
+              ['-', 'TOTAL ASET', '', fmtRp(s.totalAset)],
+              ...s.listKewajiban.map((a) => [a.account.kode, a.account.nama, 'Kewajiban', fmtRp(a.saldo)]),
+              ...s.listEkuitas.map((a) => [a.account.kode, a.account.nama, 'Ekuitas', fmtRp(a.saldo)]),
+              ['-', 'SHU Periode Berjalan', 'Ekuitas', fmtRp(s.shu)],
+              ['-', 'TOTAL KEWAJIBAN & EKUITAS', '', fmtRp(s.totalPasiva)],
+            ],
+          ),
+          pw.SizedBox(height: 18),
+          pw.Text(
+            'Sumber data: $_sourceName (${_filtered.length} baris jurnal). Dokumen dicetak otomatis dalam mode baca-saja.',
+            style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+          ),
+        ],
+      ),
+    );
+
+    await Printing.layoutPdf(
+      name: 'Laporan_Keuangan_BUMDes_PundungWangi.pdf',
+      onLayout: (PdfPageFormat format) async => doc.save(),
+    );
+  }
+
   void _openPresentationMode() {
     if (_summary == null) return;
     Navigator.of(context).push(
@@ -590,12 +698,18 @@ class _DashboardHomePageState extends State<DashboardHomePage> with SingleTicker
             icon: const Icon(Icons.folder_open, size: 18),
             label: const Text('Impor JSON'),
           ),
-          if (hasData)
+          if (hasData) ...[
+            IconButton(
+              tooltip: 'Cetak / Simpan PDF',
+              onPressed: _printPdfReport,
+              icon: const Icon(Icons.picture_as_pdf, color: kGold),
+            ),
             IconButton(
               tooltip: 'Mode Presentasi Musdes',
               onPressed: _openPresentationMode,
               icon: const Icon(Icons.slideshow, color: kGold),
             ),
+          ],
           const SizedBox(width: 8),
         ],
         bottom: hasData

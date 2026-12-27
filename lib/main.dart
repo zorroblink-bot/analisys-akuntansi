@@ -59,7 +59,7 @@ class BumdesDashboardApp extends StatelessWidget {
           surface: kSurface,
         ),
         fontFamily: 'Segoe UI',
-        cardTheme: CardTheme(
+        cardTheme: CardThemeData(
           color: kSurface,
           elevation: 0,
           shape: RoundedRectangleBorder(

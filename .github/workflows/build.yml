@@ -1,4 +1,4 @@
-name: Build Flutter Windows EXE
+name: Build Flutter Windows Installer (Inno Setup)
 
 on:
   push:
@@ -6,19 +6,41 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-windows:
+  build-windows-installer:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-      - run: flutter config --enable-windows-desktop
-      - run: flutter create --platforms=windows . --org com.bumdes.pundungwangi --project-name dashboard_bumdes_pundungwangi
-      - run: flutter pub get
-      - run: flutter build windows --release
-      - name: Upload Windows EXE Release
+
+      - name: Enable Windows Desktop & Setup
+        run: |
+          flutter config --enable-windows-desktop
+          flutter create --platforms=windows . --org com.bumdes.pundungwangi --project-name dashboard_bumdes_pundungwangi
+          flutter pub get
+
+      - name: Build Windows Release (.exe)
+        run: flutter build windows --release
+
+      - name: Install Inno Setup (if missing) & Build Installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y
+          }
+          & $iscc installer.iss
+
+      - name: Upload Windows Installer (.exe)
         uses: actions/upload-artifact@v4
         with:
-          name: dashboard-bumdes-windows-exe
+          name: dashboard-bumdes-setup-installer
+          path: installer_output/*.exe
+
+      - name: Upload Portable Windows Release
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-bumdes-windows-portable
           path: build/windows/x64/runner/Release/
